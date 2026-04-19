@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>おうちレシピ帳</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    background: #faf6f0;
+    color: #3a3a3a;
+    line-height: 1.7;
+  }
+  header {
+    background: linear-gradient(135deg, #e8734a, #f4a259);
+    color: #fff;
+    text-align: center;
+    padding: 2.5rem 1rem;
+  }
+  header h1 { font-size: 1.8rem; letter-spacing: 0.08em; }
+  header p { margin-top: 0.4rem; font-size: 0.95rem; opacity: 0.9; }
+
+  .filter-bar {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 1.2rem 1rem 0.5rem;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  .filter-btn {
+    border: 2px solid #e8734a;
+    background: #fff;
+    color: #e8734a;
+    padding: 0.35rem 1rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .filter-btn.active, .filter-btn:hover {
+    background: #e8734a;
+    color: #fff;
+  }
+
+  main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1.2rem;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+  }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(0,0,0,0.12); }
+
+  .card-thumb {
+    height: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3.5rem;
+  }
+  .card-body { padding: 1rem 1.2rem 1.2rem; }
+  .card-body h2 { font-size: 1.05rem; margin-bottom: 0.3rem; }
+  .card-meta {
+    display: flex;
+    gap: 0.8rem;
+    font-size: 0.78rem;
+    color: #999;
+    margin-bottom: 0.5rem;
+  }
+  .card-desc { font-size: 0.85rem; color: #666; }
+
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 14px;
+    max-width: 560px;
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 2rem;
+    position: relative;
+  }
+  .modal-close {
+    position: absolute;
+    top: 0.8rem;
+    right: 1rem;
+    font-size: 1.5rem;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #999;
+  }
+  .modal h2 { font-size: 1.3rem; margin-bottom: 0.3rem; }
+  .modal-meta { font-size: 0.82rem; color: #999; margin-bottom: 1rem; }
+  .modal h3 { font-size: 0.95rem; color: #e8734a; margin: 1rem 0 0.4rem; border-bottom: 1px solid #f0e0d0; padding-bottom: 0.2rem; }
+  .modal ul, .modal ol { padding-left: 1.3rem; font-size: 0.9rem; }
+  .modal li { margin-bottom: 0.3rem; }
+
+  footer {
+    text-align: center;
+    padding: 2rem 1rem;
+    font-size: 0.78rem;
+    color: #bbb;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>おうちレシピ帳</h1>
+  <p>かんたん・おいしい・毎日のごはん</p>
+</header>
+
+<div class="filter-bar" id="filterBar"></div>
+
+<main id="recipeGrid"></main>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent">
+    <button class="modal-close" id="modalClose">&times;</button>
+  </div>
+</div>
+
+<footer>&copy; 2026 おうちレシピ帳 — 全統AI 基礎開発力試験 S4</footer>
+
+<script>
+const recipes = [
+  {
+    title: "鶏むね肉のやわらか照り焼き",
+    emoji: "🍗",
+    bg: "#fff3e0",
+    category: "主菜",
+    time: "20分",
+    servings: "2人分",
+    desc: "パサつきがちな鶏むね肉を、片栗粉のコーティングでしっとり仕上げる定番おかず。",
+    ingredients: [
+      "鶏むね肉 … 1枚（300g）",
+      "片栗粉 … 大さじ2",
+      "サラダ油 … 大さじ1",
+      "醤油 … 大さじ2",
+      "みりん … 大さじ2",
+      "砂糖 … 大さじ1",
+      "酒 … 大さじ1"
+    ],
+    steps: [
+      "鶏むね肉を一口大のそぎ切りにし、片栗粉をまんべんなくまぶす。",
+      "フライパンに油を中火で熱し、鶏肉を並べて両面に焼き色をつける（各面2〜3分）。",
+      "醤油・みりん・砂糖・酒を混ぜ合わせたタレを回し入れ、絡めながら煮詰める。",
+      "タレにとろみがついたら完成。お好みで白ごまを振る。"
+    ]
+  },
+  {
+    title: "無限ピーマン",
+    emoji: "🫑",
+    bg: "#e8f5e9",
+    category: "副菜",
+    time: "5分",
+    servings: "2人分",
+    desc: "レンジだけで作れる、箸が止まらない副菜の定番。お弁当にもぴったり。",
+    ingredients: [
+      "ピーマン … 5個",
+      "ツナ缶（油漬け）… 1缶",
+      "鶏ガラスープの素 … 小さじ1",
+      "ごま油 … 小さじ1",
+      "白ごま … 適量"
+    ],
+    steps: [
+      "ピーマンを細切りにし、耐熱ボウルに入れる。",
+      "ツナ缶を油ごと加え、鶏ガラスープの素・ごま油を入れて軽く混ぜる。",
+      "ふんわりラップをかけ、電子レンジ600Wで2分加熱する。",
+      "取り出して全体を混ぜ、白ごまを振って完成。"
+    ]
+  },
+  {
+    title: "基本の味噌汁（豆腐とわかめ）",
+    emoji: "🍲",
+    bg: "#fce4ec",
+    category: "汁物",
+    time: "10分",
+    servings: "2人分",
+    desc: "出汁の取り方から丁寧に。毎日飲みたいシンプルな味噌汁。",
+    ingredients: [
+      "水 … 400ml",
+      "顆粒だし … 小さじ1",
+      "味噌 … 大さじ1.5",
+      "絹ごし豆腐 … 150g",
+      "乾燥わかめ … 小さじ2",
+      "長ねぎ … 少々"
+    ],
+    steps: [
+      "鍋に水と顆粒だしを入れて中火にかける。",
+      "沸騰したら豆腐をさいの目に切って入れ、乾燥わかめも加える。",
+      "再び沸いたら火を弱め、味噌を溶き入れる（沸騰させない）。",
+      "器に盛り、小口切りのねぎを散らして完成。"
+    ]
+  },
+  {
+    title: "にんじんしりしり",
+    emoji: "🥕",
+    bg: "#fff8e1",
+    category: "副菜",
+    time: "10分",
+    servings: "2人分",
+    desc: "沖縄の家庭料理。にんじんの甘みと卵のやさしい味わいでご飯がすすむ。",
+    ingredients: [
+      "にんじん … 1本（150g）",
+      "卵 … 1個",
+      "ツナ缶 … 1/2缶",
+      "醤油 … 小さじ1",
+      "みりん … 小さじ1",
+      "ごま油 … 小さじ1"
+    ],
+    steps: [
+      "にんじんを千切りにする（スライサーを使うと楽）。",
+      "フライパンにごま油を熱し、にんじんを中火で2分ほど炒める。",
+      "ツナ缶を加えてさらに1分炒め、醤油・みりんで味付けする。",
+      "溶き卵を回し入れ、全体をさっくり混ぜて卵が固まったら完成。"
+    ]
+  },
+  {
+    title: "焼きおにぎり",
+    emoji: "🍙",
+    bg: "#efebe9",
+    category: "主食",
+    time: "15分",
+    servings: "4個分",
+    desc: "香ばしい醤油の香りがたまらない。冷凍ストックにも最適。",
+    ingredients: [
+      "ごはん … 茶碗2杯分（約400g）",
+      "醤油 … 大さじ2",
+      "みりん … 大さじ1",
+      "ごま油 … 小さじ1"
+    ],
+    steps: [
+      "ごはんをしっかり握って三角おにぎりを4個作る（崩れ防止のためかために握る）。",
+      "醤油とみりんを混ぜ合わせてタレを作る。",
+      "フライパンにごま油を薄くひき、おにぎりを中火で両面2〜3分ずつ焼く。",
+      "焼き色がついたらタレを刷毛で塗り、さらに各面30秒ずつ焼いて完成。"
+    ]
+  }
+];
+
+const categories = ["すべて", ...new Set(recipes.map(r => r.category))];
+const filterBar = document.getElementById("filterBar");
+const grid = document.getElementById("recipeGrid");
+const overlay = document.getElementById("modalOverlay");
+const modal = document.getElementById("modalContent");
+
+categories.forEach((cat, i) => {
+  const btn = document.createElement("button");
+  btn.className = "filter-btn" + (i === 0 ? " active" : "");
+  btn.textContent = cat;
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderCards(cat === "すべて" ? null : cat);
+  });
+  filterBar.appendChild(btn);
+});
+
+function renderCards(filter) {
+  grid.innerHTML = "";
+  recipes
+    .filter(r => !filter || r.category === filter)
+    .forEach((r, i) => {
+      const card = document.createElement("article");
+      card.className = "card";
+      card.innerHTML = `
+        <div class="card-thumb" style="background:${r.bg}">${r.emoji}</div>
+        <div class="card-body">
+          <h2>${r.title}</h2>
+          <div class="card-meta"><span>${r.category}</span><span>${r.time}</span><span>${r.servings}</span></div>
+          <p class="card-desc">${r.desc}</p>
+        </div>`;
+      card.addEventListener("click", () => openModal(r));
+      grid.appendChild(card);
+    });
+}
+
+function openModal(r) {
+  modal.innerHTML = `
+    <button class="modal-close" id="modalClose">&times;</button>
+    <h2>${r.emoji} ${r.title}</h2>
+    <p class="modal-meta">${r.category}｜${r.time}｜${r.servings}</p>
+    <p>${r.desc}</p>
+    <h3>材料</h3>
+    <ul>${r.ingredients.map(i => `<li>${i}</li>`).join("")}</ul>
+    <h3>作り方</h3>
+    <ol>${r.steps.map(s => `<li>${s}</li>`).join("")}</ol>`;
+  overlay.classList.add("open");
+  document.getElementById("modalClose").addEventListener("click", closeModal);
+}
+
+function closeModal() { overlay.classList.remove("open"); }
+overlay.addEventListener("click", e => { if (e.target === overlay) closeModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+renderCards(null);
+</script>
+</body>
+</html>
